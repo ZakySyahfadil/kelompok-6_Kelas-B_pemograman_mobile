@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/dummy_posts.dart';
+import '../repositories/post_repository.dart';
 import '../data/dummy_comments.dart';
 import '../models/post.dart';
 import 'post_detail_page.dart';
@@ -9,7 +9,10 @@ import '../theme/app_colors.dart';
 import '../widgets/post_card.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.postRepository});
+
+  // null = pakai repository bawaan (sekarang masih dummy)
+  final PostRepository? postRepository;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -19,8 +22,14 @@ class _HomePageState extends State<HomePage> {
   
   // Nanti diganti dengan data dari Firestore
   final CommentRepository _commentRepository = 
-    DummyCommentRepository.instance; 
-  
+    DummyCommentRepository.instance;
+
+  late final PostRepository _postRepository =
+    widget.postRepository ?? DummyPostRepository();
+
+  // Dibuat sekali di sini, jangan di dalam build()
+  late final Stream<List<Post>> _postsStream = _postRepository.watchPosts();
+
   static const _categories = [
     'Untukmu',
     'Terbaru',
@@ -33,17 +42,15 @@ class _HomePageState extends State<HomePage> {
 
   String _selected = 'Untukmu';
 
-  // Nanti diganti dengan data dari Firestore
-  List<Post> get _posts {
-    switch (_selected) {
-      case 'Untukmu':
-        return dummyPosts;
-      case 'Terbaru':
-        return [...dummyPosts]
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      default:
-        return dummyPosts.where((p) => p.category == _selected).toList();
-    }
+  List<Post> _filter(List<Post> all) {
+  switch (_selected) {
+    case 'Untukmu':
+      return all;
+    case 'Terbaru':
+      return [...all]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    default:
+      return all.where((p) => p.category == _selected).toList();
+  }
   }
 
   void _showSoon(String text) {
@@ -59,8 +66,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final posts = _posts;
-
     return Scaffold(
       // AppBar: logo + judul + menu titik tiga
       appBar: AppBar(
@@ -148,51 +153,67 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           Expanded(
-            child: RefreshIndicator(
-              color: unhasMaroon,
-              onRefresh: _refresh,
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                itemCount: posts.isEmpty ? 2 : posts.length + 1,
-                itemBuilder: (context, i) {
-                  // Item pertama: kotak "Apa yang ingin kamu bagikan?"
-                  if (i == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _PostComposer(
-                        onTap: () => _showSoon('Buat postingan belum dibuat'),
-                      ),
-                    );
-                  }
-                  if (posts.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Center(
-                        child: Text('Belum ada postingan di kategori ini'),
-                      ),
-                    );
-                  }
-                  final post = posts[i - 1];
+            child: StreamBuilder<List<Post>>(
+              stream: _postsStream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: unhasMaroon),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Center(child: Text('Gagal memuat postingan'));
+                }
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: PostCard(
-                      key: ValueKey(post.id),
-                      post: post,
-                      onCommentTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PostDetailPage(
-                            post: post,
-                            repository: _commentRepository,
-                            currentUserId: dummyCurrentUserId,
+                final posts = _filter(snapshot.data ?? const <Post>[]);
+
+                return RefreshIndicator(
+                  color: unhasMaroon,
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    itemCount: posts.isEmpty ? 2 : posts.length + 1,
+                    itemBuilder: (context, i) {
+                      // Item pertama: kotak "Apa yang ingin kamu bagikan?"
+                      if (i == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _PostComposer(
+                            onTap: () => _showSoon('Buat postingan belum dibuat'),
+                          ),
+                        );
+                      }
+                      if (posts.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.only(top: 48),
+                          child: Center(
+                            child: Text('Belum ada postingan di kategori ini'),
+                          ),
+                        );
+                      }
+                      final post = posts[i - 1];
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: PostCard(
+                          key: ValueKey(post.id),
+                          post: post,
+                          onCommentTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PostDetailPage(
+                                post: post,
+                                repository: _commentRepository,
+                                currentUserId: dummyCurrentUserId,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
           ),
         ],
