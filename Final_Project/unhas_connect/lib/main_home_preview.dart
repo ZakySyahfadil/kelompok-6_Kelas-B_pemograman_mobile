@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/home_page.dart';
 import 'theme/app_colors.dart';
+import 'repositories/post_repository.dart';
 
 void main() => runApp(const HomePreviewApp());
 
@@ -17,7 +18,7 @@ class HomePreviewApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: unhasMaroon),
         scaffoldBackgroundColor: unhasBackground,
       ),
-      home: const HomePage(),
+      home: HomePage(postRepository: DummyPostRepository()),
     );
   }
 }
