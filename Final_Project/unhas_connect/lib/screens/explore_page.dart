@@ -7,9 +7,10 @@ import '../widgets/post_card.dart';
 enum _SearchFilter { top, recent }
 
 class ExplorePage extends StatefulWidget {
-  const ExplorePage({super.key, this.posts});
+  const ExplorePage({super.key, this.posts, this.onCommentTap});
 
   final List<Post>? posts;
+  final void Function(Post post)? onCommentTap;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -353,6 +354,9 @@ class _ExplorePageState extends State<ExplorePage> {
           child: PostCard(
             key: ValueKey('explore_${post.id}'),
             post: post,
+            onCommentTap: widget.onCommentTap != null
+                ? () => widget.onCommentTap!(post)
+                : null,
           ),
         );
       },
