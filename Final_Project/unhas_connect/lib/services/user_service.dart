@@ -16,7 +16,7 @@ class UserService {
       return null;
     }
 
-    return UserModel.fromFirestore(doc.data()!);
+    return UserModel.fromFirestore(doc.data()!, documentId: doc.id);
   }
 
   // Mengamati perubahan data pengguna secara real-time
@@ -30,7 +30,7 @@ class UserService {
         return null;
       }
 
-      return UserModel.fromFirestore(doc.data()!);
+      return UserModel.fromFirestore(doc.data()!, documentId: doc.id);
     });
   }
 
