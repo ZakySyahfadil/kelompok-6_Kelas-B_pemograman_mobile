@@ -4,18 +4,28 @@ import '../repositories/post_repository.dart';
 import '../repositories/comment_repository.dart';
 import '../data/dummy_comments.dart';
 import '../models/post.dart';
+import '../models/user_model.dart';
+import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/post_card.dart';
+import 'admin/admin_dashboard_page.dart';
 import 'explore_page.dart';
 import 'post_detail_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.postRepository});
+  const HomePage({
+    super.key,
+    this.postRepository,
+    this.currentUser,
+    this.adminService,
+  });
 
   // null = pakai repository bawaan (sekarang masih dummy)
   final PostRepository? postRepository;
+  final UserModel? currentUser;
+  final AdminService? adminService;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -85,6 +95,24 @@ class _HomePageState extends State<HomePage> {
           post: post,
           repository: _commentRepository,
           currentUserId: dummyCurrentUserId,
+        ),
+      ),
+    );
+  }
+
+  void _openAdminDashboard() {
+    final user = widget.currentUser;
+    if (user == null || !user.isAdmin || user.isSuspended) {
+      _showSoon('Akses ditolak: halaman ini hanya untuk admin');
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminDashboardPage(
+          currentUser: user,
+          adminService: widget.adminService ?? FirestoreAdminService(),
         ),
       ),
     );
@@ -221,6 +249,16 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          if (widget.currentUser?.isAdmin == true &&
+              widget.currentUser?.isSuspended != true)
+            IconButton(
+              tooltip: 'Admin Panel',
+              icon: const Icon(
+                Icons.verified_user_outlined,
+                color: unhasMaroon,
+              ),
+              onPressed: _openAdminDashboard,
+            ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
