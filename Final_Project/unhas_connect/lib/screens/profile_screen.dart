@@ -65,12 +65,12 @@ class ProfileScreen extends StatelessWidget {
               _InfoTile(
                 icon: Icons.account_balance,
                 label: 'Fakultas',
-                value: user.faculty,
+                value: user.faculty ?? '',
               ),
               _InfoTile(
                 icon: Icons.school,
                 label: 'Program Studi',
-                value: user.major,
+                value: user.major ?? '',
               ),
               _InfoTile(
                 icon: Icons.info_outline,

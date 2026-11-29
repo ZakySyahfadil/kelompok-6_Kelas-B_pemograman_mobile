@@ -30,8 +30,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _nameC = TextEditingController(text: widget.user.name);
-    _facultyC = TextEditingController(text: widget.user.faculty);
-    _majorC = TextEditingController(text: widget.user.major);
+    _facultyC = TextEditingController(text: widget.user.faculty ?? '');
+    _majorC = TextEditingController(text: widget.user.major ?? '');
     _bioC = TextEditingController(text: widget.user.bio);
     _photoBase64 = widget.user.photoBase64;
   }
