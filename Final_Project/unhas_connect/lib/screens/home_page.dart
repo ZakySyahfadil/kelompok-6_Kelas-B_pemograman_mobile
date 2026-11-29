@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../repositories/post_repository.dart';
+import '../repositories/comment_repository.dart';
 import '../data/dummy_comments.dart';
 import '../models/post.dart';
-import 'post_detail_page.dart';
-import '../repositories/comment_repository.dart';
+import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/post_card.dart';
+import 'explore_page.dart';
+import 'post_detail_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.postRepository});
@@ -41,6 +44,7 @@ class _HomePageState extends State<HomePage> {
   ];
 
   String _selected = 'Untukmu';
+  int _currentIndex = 0;
 
   List<Post> _filter(List<Post> all) {
   switch (_selected) {
@@ -59,9 +63,120 @@ class _HomePageState extends State<HomePage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _logout() async {
+    try {
+      await AuthService().logout();
+    } catch (e) {
+      if (!mounted) return;
+      _showSoon('Gagal logout: $e');
+    }
+  }
+
   Future<void> _refresh() async {
     await Future.delayed(const Duration(seconds: 1));
     if (mounted) setState(() {});
+  }
+
+  void _openPostDetail(Post post) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(
+          post: post,
+          repository: _commentRepository,
+          currentUserId: dummyCurrentUserId,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeedBody() {
+    return Column(
+      children: [
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 44,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: _categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final category = _categories[i];
+              final selected = category == _selected;
+              return ChoiceChip(
+                label: Text(category),
+                selected: selected,
+                showCheckmark: false,
+                selectedColor: unhasMaroon,
+                backgroundColor: const Color(0xFFEFEFF2),
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                labelStyle: TextStyle(
+                  color: selected ? Colors.white : Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
+                onSelected: (_) => setState(() => _selected = category),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<List<Post>>(
+            stream: _postsStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(color: unhasMaroon),
+                );
+              }
+              if (snapshot.hasError) {
+                return const Center(child: Text('Gagal memuat postingan'));
+              }
+
+              final posts = _filter(snapshot.data ?? const <Post>[]);
+
+              return RefreshIndicator(
+                color: unhasMaroon,
+                onRefresh: _refresh,
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                  itemCount: posts.isEmpty ? 2 : posts.length + 1,
+                  itemBuilder: (context, i) {
+                    // Item pertama: kotak "Apa yang ingin kamu bagikan?"
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _PostComposer(
+                          onTap: () => _showSoon('Buat postingan belum dibuat'),
+                        ),
+                      );
+                    }
+                    if (posts.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.only(top: 48),
+                        child: Center(
+                          child: Text('Belum ada postingan di kategori ini'),
+                        ),
+                      );
+                    }
+                    final post = posts[i - 1];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: PostCard(
+                        key: ValueKey(post.id),
+                        post: post,
+                        onCommentTap: () => _openPostDetail(post),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -75,11 +190,7 @@ class _HomePageState extends State<HomePage> {
         titleSpacing: 16,
         title: Row(
           children: [
-            Image.asset(
-              'assets/images/logo.png',
-              width: 36,
-              height: 36,
-            ),
+            const AppLogo(size: 38),
             const SizedBox(width: 12),
             Container(width: 1.5, height: 38, color: unhasMaroon),
             const SizedBox(width: 12),
@@ -112,131 +223,54 @@ class _HomePageState extends State<HomePage> {
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            onSelected: (value) => _showSoon('$value belum dibuat'),
+            onSelected: (value) {
+              if (value == 'Logout') {
+                _logout();
+              } else {
+                _showSoon('$value belum dibuat');
+              }
+            },
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'Pengaturan', child: Text('Pengaturan')),
+              PopupMenuItem(value: 'Logout', child: Text('Logout')),
             ],
           ),
           const SizedBox(width: 4),
         ],
       ),
 
-      // ===== Body: chip kategori + feed =====
-      body: Column(
+      // ===== Body: Beranda | Explore =====
+      body: IndexedStack(
+        index: _currentIndex,
         children: [
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final category = _categories[i];
-                final selected = category == _selected;
-                return ChoiceChip(
-                  label: Text(category),
-                  selected: selected,
-                  showCheckmark: false,
-                  selectedColor: unhasMaroon,
-                  backgroundColor: const Color(0xFFEFEFF2),
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.white : Colors.black87,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  onSelected: (_) => setState(() => _selected = category),
-                );
-              },
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<List<Post>>(
-              stream: _postsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: unhasMaroon),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return const Center(child: Text('Gagal memuat postingan'));
-                }
-
-                final posts = _filter(snapshot.data ?? const <Post>[]);
-
-                return RefreshIndicator(
-                  color: unhasMaroon,
-                  onRefresh: _refresh,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                    itemCount: posts.isEmpty ? 2 : posts.length + 1,
-                    itemBuilder: (context, i) {
-                      // Item pertama: kotak "Apa yang ingin kamu bagikan?"
-                      if (i == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _PostComposer(
-                            onTap: () => _showSoon('Buat postingan belum dibuat'),
-                          ),
-                        );
-                      }
-                      if (posts.isEmpty) {
-                        return const Padding(
-                          padding: EdgeInsets.only(top: 48),
-                          child: Center(
-                            child: Text('Belum ada postingan di kategori ini'),
-                          ),
-                        );
-                      }
-                      final post = posts[i - 1];
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: PostCard(
-                          key: ValueKey(post.id),
-                          post: post,
-                          onCommentTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PostDetailPage(
-                                post: post,
-                                repository: _commentRepository,
-                                currentUserId: dummyCurrentUserId,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
+          _buildFeedBody(),
+          ExplorePage(onCommentTap: _openPostDetail),
         ],
       ),
 
       // ===== Tombol tambah postingan =====
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: unhasMaroon,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        onPressed: () => _showSoon('Buat postingan belum dibuat'),
-        child: const Icon(Icons.add, size: 32),
-      ),
+      floatingActionButton: _currentIndex == 0
+          ? FloatingActionButton(
+              backgroundColor: unhasMaroon,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: () => _showSoon('Buat postingan belum dibuat'),
+              child: const Icon(Icons.add, size: 32),
+            )
+          : null,
 
       // ===== Navbar bawah: Beranda | Explore | Profil =====
       bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
+        selectedIndex: _currentIndex,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         indicatorColor: const Color(0xFFFCE4E8),
         onDestinationSelected: (index) {
-          if (index == 1) _showSoon('Halaman Explore belum dibuat');
-          if (index == 2) _showSoon('Halaman Profil belum dibuat');
+          if (index == 2) {
+            _showSoon('Halaman Profil belum dibuat');
+            return;
+          }
+          setState(() => _currentIndex = index);
         },
         destinations: const [
           NavigationDestination(
