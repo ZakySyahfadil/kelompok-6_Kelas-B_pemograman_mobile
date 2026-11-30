@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../repositories/post_repository.dart';
 import '../repositories/comment_repository.dart';
@@ -13,6 +15,8 @@ import '../widgets/post_card.dart';
 import 'admin/admin_dashboard_page.dart';
 import 'explore_page.dart';
 import 'post_detail_page.dart';
+import 'post_detail_page.dart';
+import 'profile_screen.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -305,7 +309,15 @@ class _HomePageState extends State<HomePage> {
         indicatorColor: const Color(0xFFFCE4E8),
         onDestinationSelected: (index) {
           if (index == 2) {
-            _showSoon('Halaman Profil belum dibuat');
+            final uid = FirebaseAuth.instance.currentUser?.uid;
+            if (uid == null) {
+              _showSoon('Silakan login ulang');
+              return;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => ProfileScreen(uid: uid)),
+            );
             return;
           }
           setState(() => _currentIndex = index);
