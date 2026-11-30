@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/user_model.dart';
 import '../services/user_service.dart';
+import '../theme/app_colors.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -17,7 +18,9 @@ class ProfileScreen extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: CircularProgressIndicator(color: unhasMaroon),
+            ),
           );
         }
 
@@ -30,10 +33,13 @@ class ProfileScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Profil Saya'),
+            title: const Text(
+              'Profil Saya',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.edit),
+                icon: const Icon(Icons.edit_outlined, color: unhasMaroon),
                 tooltip: 'Edit Profil',
                 onPressed: () {
                   Navigator.push(
@@ -44,43 +50,76 @@ class ProfileScreen extends StatelessWidget {
                   );
                 },
               ),
+              const SizedBox(width: 4),
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(16),
             children: [
-              Center(child: ProfileAvatar(photoBase64: user.photoBase64)),
+              _ProfileHeader(user: user),
               const SizedBox(height: 16),
-              Center(
-                child: Text(
-                  user.name,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+              _InfoCard(
+                children: [
+                  _InfoRow(
+                    icon: Icons.account_balance_outlined,
+                    label: 'Fakultas',
+                    value: user.faculty ?? '',
                   ),
-                ),
-              ),
-              Center(child: Text(user.email)),
-              const SizedBox(height: 24),
-              _InfoTile(
-                icon: Icons.account_balance,
-                label: 'Fakultas',
-                value: user.faculty ?? '',
-              ),
-              _InfoTile(
-                icon: Icons.school,
-                label: 'Program Studi',
-                value: user.major ?? '',
-              ),
-              _InfoTile(
-                icon: Icons.info_outline,
-                label: 'Bio',
-                value: user.bio,
+                  const Divider(height: 24),
+                  _InfoRow(
+                    icon: Icons.school_outlined,
+                    label: 'Program Studi',
+                    value: user.major ?? '',
+                  ),
+                  const Divider(height: 24),
+                  _InfoRow(
+                    icon: Icons.info_outline,
+                    label: 'Bio',
+                    value: user.bio,
+                  ),
+                ],
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  final UserModel user;
+
+  const _ProfileHeader({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          ProfileAvatar(photoBase64: user.photoBase64),
+          const SizedBox(height: 16),
+          Text(
+            user.name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF2B1B3D),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            user.email,
+            style: const TextStyle(color: Color(0xFF6B6B76)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -106,20 +145,48 @@ class ProfileAvatar extends StatelessWidget {
       }
     }
 
-    return CircleAvatar(
-      radius: radius,
-      backgroundImage: image,
-      child: image == null ? Icon(Icons.person, size: radius) : null,
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: unhasMaroon,
+      ),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFFFCE4E8),
+        backgroundImage: image,
+        child: image == null
+            ? Icon(Icons.person, size: radius, color: unhasMaroon)
+            : null,
+      ),
     );
   }
 }
 
-class _InfoTile extends StatelessWidget {
+class _InfoCard extends StatelessWidget {
+  final List<Widget> children;
+
+  const _InfoCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
 
-  const _InfoTile({
+  const _InfoRow({
     required this.icon,
     required this.label,
     required this.value,
@@ -127,10 +194,35 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(value.isEmpty ? '-' : value),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: const Color(0xFFFCE4E8),
+          child: Icon(icon, size: 20, color: unhasMaroon),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF6B6B76),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value.isEmpty ? '-' : value,
+                style: const TextStyle(fontSize: 15),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

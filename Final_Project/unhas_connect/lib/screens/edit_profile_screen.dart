@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/user_model.dart';
 import '../services/user_service.dart';
+import '../theme/app_colors.dart';
 import 'profile_screen.dart' show ProfileAvatar;
 
 class EditProfileScreen extends StatefulWidget {
@@ -43,6 +44,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _majorC.dispose();
     _bioC.dispose();
     super.dispose();
+  }
+
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      floatingLabelStyle: const TextStyle(color: unhasMaroon),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: unhasMaroon, width: 2),
+      ),
+    );
   }
 
   Future<void> _pickPhoto() async {
@@ -91,11 +108,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Profil')),
+      appBar: AppBar(
+        title: const Text(
+          'Edit Profil',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           children: [
             Center(
               child: Stack(
@@ -106,9 +128,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     bottom: 0,
                     child: CircleAvatar(
                       radius: 18,
+                      backgroundColor: unhasMaroon,
                       child: IconButton(
                         padding: EdgeInsets.zero,
-                        icon: const Icon(Icons.camera_alt, size: 18),
+                        icon: const Icon(
+                          Icons.camera_alt,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        tooltip: 'Ganti foto',
                         onPressed: _saving ? null : _pickPhoto,
                       ),
                     ),
@@ -119,47 +147,50 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 24),
             TextFormField(
               controller: _nameC,
-              decoration: const InputDecoration(
-                labelText: 'Nama',
-                border: OutlineInputBorder(),
-              ),
+              cursorColor: unhasMaroon,
+              decoration: _decoration('Nama'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _facultyC,
-              decoration: const InputDecoration(
-                labelText: 'Fakultas',
-                border: OutlineInputBorder(),
-              ),
+              cursorColor: unhasMaroon,
+              decoration: _decoration('Fakultas'),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _majorC,
-              decoration: const InputDecoration(
-                labelText: 'Program Studi',
-                border: OutlineInputBorder(),
-              ),
+              cursorColor: unhasMaroon,
+              decoration: _decoration('Program Studi'),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _bioC,
+              cursorColor: unhasMaroon,
               maxLines: 4,
               maxLength: 150,
-              decoration: const InputDecoration(
-                labelText: 'Bio',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Bio'),
             ),
             const SizedBox(height: 16),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: unhasMaroon,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: _saving ? null : _save,
               child: _saving
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Text('Simpan'),
             ),
