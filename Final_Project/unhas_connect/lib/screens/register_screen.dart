@@ -29,7 +29,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
+  // Proses registrasi
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -38,16 +40,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       await _authService.register(
         name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        email: _emailController.text.trim().toLowerCase(),
+        password: _passwordController.text,
       );
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registrasi berhasil!'),
+          content: Text(
+            'Registrasi berhasil! Silakan periksa email Unhas '
+            'untuk melakukan verifikasi.',
+          ),
           backgroundColor: Colors.green,
+          duration: Duration(seconds: 5),
         ),
       );
 
@@ -57,22 +63,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       String message = 'Registrasi gagal. Silakan coba lagi.';
 
-      if (e.code == 'email-already-in-use') {
+      if (e.code == 'invalid-unhas-email') {
+        message =
+            'Pendaftaran hanya menggunakan email mahasiswa Unhas.';
+      } else if (e.code == 'email-already-in-use') {
         message = 'Email sudah terdaftar.';
       } else if (e.code == 'invalid-email') {
         message = 'Format email tidak valid.';
       } else if (e.code == 'weak-password') {
         message = 'Password terlalu lemah.';
+      } else if (e.code == 'network-request-failed') {
+        message = 'Periksa koneksi internet kamu.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('REGISTER ERROR: $e');
+      debugPrint('REGISTER STACKTRACE: $stackTrace');
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Terjadi kesalahan: $e')),
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          duration: const Duration(seconds: 8),
+        ),
       );
     } finally {
       if (mounted) {
@@ -90,6 +107,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  // Dekorasi input
   InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
@@ -135,6 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  // Label input
   Widget _buildLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -219,7 +238,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 9),
 
                     const Text(
-                      'Daftarkan dirimu dan mulai terhubung dengan mahasiswa Unhas',
+                      'Daftarkan dirimu dan mulai terhubung '
+                      'dengan mahasiswa Unhas',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: secondaryColor,
@@ -250,25 +270,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     const SizedBox(height: 20),
 
-                    // Email
-                    _buildLabel('Email'),
+                    // Email Mahasiswa Unhas
+                    _buildLabel('Email Mahasiswa Unhas'),
 
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
                       decoration: _inputDecoration(
-                        hint: 'Masukkan email kamu',
+                        hint: 'nama@student.unhas.ac.id',
                         icon: Icons.email_outlined,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Email wajib diisi';
                         }
-                        if (!value.contains('@')) {
-                          return 'Format email tidak valid';
+
+                        if (!_authService.isValidUnhasEmail(value)) {
+                          return 'Gunakan email resmi mahasiswa Unhas';
                         }
+
                         return null;
                       },
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // Informasi domain email
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: secondaryColor,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Pendaftaran hanya tersedia untuk mahasiswa '
+                            'Unhas menggunakan email '
+                            '@student.unhas.ac.id.',
+                            style: const TextStyle(
+                              color: secondaryColor,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
 
                     const SizedBox(height: 20),
@@ -311,10 +361,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     TextFormField(
                       controller: _confirmPasswordController,
-                      obscureText: true,
+                      obscureText: _obscureConfirmPassword,
                       decoration: _inputDecoration(
                         hint: 'Masukkan ulang password',
                         icon: Icons.lock_outline_rounded,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureConfirmPassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            color: secondaryColor,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscureConfirmPassword =
+                                  !_obscureConfirmPassword;
+                            });
+                          },
+                        ),
                       ),
                       validator: (value) {
                         if (value != _passwordController.text) {
@@ -374,7 +438,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: _isLoading
+                              ? null
+                              : () => Navigator.pop(context),
                           child: const Text(
                             'Masuk',
                             style: TextStyle(
