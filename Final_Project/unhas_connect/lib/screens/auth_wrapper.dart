@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../repositories/post_repository.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/user_service.dart';
@@ -10,7 +10,9 @@ import 'login_screen.dart';
 import 'home_page.dart';
 
 class AuthWrapper extends StatelessWidget {
-  const AuthWrapper({super.key});
+  const AuthWrapper({super.key, this.postRepository});
+
+  final PostRepository? postRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class AuthWrapper extends StatelessWidget {
           return const LoginScreen();
         }
 
-        return UserDataWrapper(uid: user.uid);
+        return UserDataWrapper(uid: user.uid, postRepository: postRepository);
       },
     );
   }
@@ -37,11 +39,9 @@ class AuthWrapper extends StatelessWidget {
 
 class UserDataWrapper extends StatelessWidget {
   final String uid;
+  final PostRepository? postRepository;
 
-  const UserDataWrapper({
-    super.key,
-    required this.uid,
-  });
+  const UserDataWrapper({super.key, required this.uid, this.postRepository});
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +66,7 @@ class UserDataWrapper extends StatelessWidget {
 
         if (userData == null) {
           return const Scaffold(
-            body: Center(
-              child: Text('Data profil pengguna tidak ditemukan.'),
-            ),
+            body: Center(child: Text('Data profil pengguna tidak ditemukan.')),
           );
         }
 
@@ -76,7 +74,7 @@ class UserDataWrapper extends StatelessWidget {
           return const _SuspendedAccountScreen();
         }
 
-        return HomePage(currentUser: userData);
+        return HomePage(currentUser: userData, postRepository: postRepository);
       },
     );
   }
@@ -168,4 +166,3 @@ class _SuspendedAccountScreen extends StatelessWidget {
     );
   }
 }
-

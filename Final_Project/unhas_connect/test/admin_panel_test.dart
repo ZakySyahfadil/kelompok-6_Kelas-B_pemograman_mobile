@@ -16,8 +16,8 @@ class _FakeAdminService implements AdminService {
   _FakeAdminService({
     required List<UserModel> initialUsers,
     required List<Post> initialPosts,
-  })  : _users = List<UserModel>.from(initialUsers),
-        _posts = List<Post>.from(initialPosts);
+  }) : _users = List<UserModel>.from(initialUsers),
+       _posts = List<Post>.from(initialPosts);
 
   final List<UserModel> _users;
   final List<Post> _posts;
@@ -152,9 +152,10 @@ void main() {
   ];
 
   group('Model parsing', () {
-    test('UserModel.fromFirestore parses optional faculty, major, isSuspended', () {
-      final user = UserModel.fromFirestore(
-        {
+    test(
+      'UserModel.fromFirestore parses optional faculty, major, isSuspended',
+      () {
+        final user = UserModel.fromFirestore({
           'name': 'Siti',
           'email': 'siti@student.unhas.ac.id',
           'role': 'user',
@@ -162,16 +163,15 @@ void main() {
           'prodi': 'Matematika',
           'isSuspended': true,
           'createdAt': Timestamp.fromDate(DateTime(2026, 5, 10)),
-        },
-        documentId: 'uid-99',
-      );
+        }, documentId: 'uid-99');
 
-      expect(user.uid, 'uid-99');
-      expect(user.faculty, 'FMIPA');
-      expect(user.major, 'Matematika');
-      expect(user.isSuspended, isTrue);
-      expect(user.isAdmin, isFalse);
-    });
+        expect(user.uid, 'uid-99');
+        expect(user.faculty, 'FMIPA');
+        expect(user.major, 'Matematika');
+        expect(user.isSuspended, isTrue);
+        expect(user.isAdmin, isFalse);
+      },
+    );
 
     test('Post.fromFirestore provides safe defaults for optional fields', () {
       final post = Post.fromFirestore('doc-1', {
@@ -190,46 +190,49 @@ void main() {
   });
 
   group('HomePage Admin Button & Navigation', () {
-    testWidgets('Admin melihat tombol Admin Panel dan bisa ke Dashboard lalu kembali',
-        (tester) async {
-      final fakeService = _FakeAdminService(
-        initialUsers: [adminUser, regularUser],
-        initialPosts: samplePosts,
-      );
-      addTearDown(fakeService.dispose);
+    testWidgets(
+      'Admin melihat tombol Admin Panel dan bisa ke Dashboard lalu kembali',
+      (tester) async {
+        final fakeService = _FakeAdminService(
+          initialUsers: [adminUser, regularUser],
+          initialPosts: samplePosts,
+        );
+        addTearDown(fakeService.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomePage(
-            postRepository: DummyPostRepository(),
-            currentUser: adminUser,
-            adminService: fakeService,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomePage(
+              postRepository: DummyPostRepository(),
+              currentUser: adminUser,
+              adminService: fakeService,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final adminButton = find.byIcon(Icons.verified_user_outlined);
-      expect(adminButton, findsOneWidget);
+        final adminButton = find.byIcon(Icons.verified_user_outlined);
+        expect(adminButton, findsOneWidget);
 
-      await tester.tap(adminButton);
-      await tester.pumpAndSettle();
+        await tester.tap(adminButton);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Admin Dashboard'), findsOneWidget);
-      expect(find.text('Admin Unhas'), findsOneWidget);
-      expect(find.text('Total Pengguna'), findsOneWidget);
-      expect(find.text('Total Postingan'), findsOneWidget);
-      expect(find.text('2'), findsNWidgets(2));
+        expect(find.text('Admin Dashboard'), findsOneWidget);
+        expect(find.text('Admin Unhas'), findsNWidgets(2));
+        expect(find.text('Total Pengguna'), findsOneWidget);
+        expect(find.text('Total Postingan'), findsOneWidget);
+        expect(find.text('2'), findsNWidgets(2));
 
-      await tester.tap(find.byTooltip('Kembali ke Beranda'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Kembali ke Beranda'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('UNHAS'), findsOneWidget);
-      expect(find.text('Admin Dashboard'), findsNothing);
-    });
+        expect(find.text('UNHAS'), findsOneWidget);
+        expect(find.text('Admin Dashboard'), findsNothing);
+      },
+    );
 
-    testWidgets('User biasa tidak melihat tombol Admin Panel di AppBar',
-        (tester) async {
+    testWidgets('User biasa tidak melihat tombol Admin Panel di AppBar', (
+      tester,
+    ) async {
       final fakeService = _FakeAdminService(
         initialUsers: [adminUser, regularUser],
         initialPosts: samplePosts,
@@ -250,32 +253,35 @@ void main() {
       expect(find.byIcon(Icons.verified_user_outlined), findsNothing);
     });
 
-    testWidgets('AdminAccessGuard menolak user biasa jika membuka AdminDashboardPage',
-        (tester) async {
-      final fakeService = _FakeAdminService(
-        initialUsers: [adminUser, regularUser],
-        initialPosts: samplePosts,
-      );
-      addTearDown(fakeService.dispose);
+    testWidgets(
+      'AdminAccessGuard menolak user biasa jika membuka AdminDashboardPage',
+      (tester) async {
+        final fakeService = _FakeAdminService(
+          initialUsers: [adminUser, regularUser],
+          initialPosts: samplePosts,
+        );
+        addTearDown(fakeService.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: AdminDashboardPage(
-            currentUser: regularUser,
-            adminService: fakeService,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdminDashboardPage(
+              currentUser: regularUser,
+              adminService: fakeService,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Akses Ditolak'), findsOneWidget);
-      expect(find.text('Total Pengguna'), findsNothing);
-    });
+        expect(find.text('Akses Ditolak'), findsOneWidget);
+        expect(find.text('Total Pengguna'), findsNothing);
+      },
+    );
   });
 
   group('UserManagementPage', () {
-    testWidgets('Cari user, lindungi admin, dan tangguhkan user biasa',
-        (tester) async {
+    testWidgets('Cari user, lindungi admin, dan tangguhkan user biasa', (
+      tester,
+    ) async {
       final fakeService = _FakeAdminService(
         initialUsers: [adminUser, regularUser],
         initialPosts: samplePosts,
@@ -326,42 +332,44 @@ void main() {
   });
 
   group('PostModerationPage', () {
-    testWidgets('Menampilkan seluruh postingan dan menghapus setelah konfirmasi',
-        (tester) async {
-      final fakeService = _FakeAdminService(
-        initialUsers: [adminUser, regularUser],
-        initialPosts: samplePosts,
-      );
-      addTearDown(fakeService.dispose);
+    testWidgets(
+      'Menampilkan seluruh postingan dan menghapus setelah konfirmasi',
+      (tester) async {
+        final fakeService = _FakeAdminService(
+          initialUsers: [adminUser, regularUser],
+          initialPosts: samplePosts,
+        );
+        addTearDown(fakeService.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PostModerationPage(
-            currentUser: adminUser,
-            adminService: fakeService,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PostModerationPage(
+              currentUser: adminUser,
+              adminService: fakeService,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(
-        find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
-        findsOneWidget,
-      );
-      expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
+        expect(
+          find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
+          findsOneWidget,
+        );
+        expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
 
-      await tester.tap(find.text('Hapus Postingan').first);
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Hapus Postingan').first);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Hapus postingan ini?'), findsOneWidget);
-      await tester.tap(find.text('Hapus'));
-      await tester.pumpAndSettle();
+        expect(find.text('Hapus postingan ini?'), findsOneWidget);
+        await tester.tap(find.text('Hapus'));
+        await tester.pumpAndSettle();
 
-      expect(
-        find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
-        findsNothing,
-      );
-      expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
-    });
+        expect(
+          find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
+          findsNothing,
+        );
+        expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
+      },
+    );
   });
 }

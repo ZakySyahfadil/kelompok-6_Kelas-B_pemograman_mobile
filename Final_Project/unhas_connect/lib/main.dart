@@ -1,3 +1,4 @@
+import 'repositories/post_repository.dart';
 import 'screens/auth_wrapper.dart';
 import 'firebase_options.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,9 @@ class UnhasConnectApp extends StatelessWidget {
       ),
 
       // Pemeriksaan autentikasi sebelum masuk Home
-      home: const AuthWrapper(),
+      home: AuthWrapper(
+        postRepository: FirestorePostRepository(),
+      ),
     );
   }
 }
