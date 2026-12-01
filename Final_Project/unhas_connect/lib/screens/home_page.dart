@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../repositories/post_repository.dart';
@@ -15,8 +14,8 @@ import '../widgets/post_card.dart';
 import 'admin/admin_dashboard_page.dart';
 import 'explore_page.dart';
 import 'post_detail_page.dart';
-import 'post_detail_page.dart';
 import 'profile_screen.dart';
+import 'create_post_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -36,13 +35,11 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  
   // Nanti diganti dengan data dari Firestore
-  final CommentRepository _commentRepository = 
-    DummyCommentRepository.instance;
+  final CommentRepository _commentRepository = DummyCommentRepository.instance;
 
   late final PostRepository _postRepository =
-    widget.postRepository ?? DummyPostRepository();
+      widget.postRepository ?? DummyPostRepository();
 
   // Dibuat sekali di sini, jangan di dalam build()
   late final Stream<List<Post>> _postsStream = _postRepository.watchPosts();
@@ -61,20 +58,36 @@ class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
 
   List<Post> _filter(List<Post> all) {
-  switch (_selected) {
-    case 'Untukmu':
-      return all;
-    case 'Terbaru':
-      return [...all]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    default:
-      return all.where((p) => p.category == _selected).toList();
-  }
+    switch (_selected) {
+      case 'Untukmu':
+        return all;
+      case 'Terbaru':
+        return [...all]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      default:
+        return all.where((p) => p.category == _selected).toList();
+    }
   }
 
   void _showSoon(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _openCreatePost() async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreatePostPage(
+          postRepository: _postRepository,
+          currentUser: widget.currentUser,
+        ),
+      ),
+    );
+
+    if (created == true && mounted) {
+      _showSoon('Postingan berhasil dibuat');
+    }
   }
 
   Future<void> _logout() async {
@@ -179,9 +192,7 @@ class _HomePageState extends State<HomePage> {
                     if (i == 0) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16),
-                        child: _PostComposer(
-                          onTap: () => _showSoon('Buat postingan belum dibuat'),
-                        ),
+                        child: _PostComposer(onTap: _openCreatePost),
                       );
                     }
                     if (posts.isEmpty) {
@@ -296,7 +307,7 @@ class _HomePageState extends State<HomePage> {
               backgroundColor: unhasMaroon,
               foregroundColor: Colors.white,
               shape: const CircleBorder(),
-              onPressed: () => _showSoon('Buat postingan belum dibuat'),
+              onPressed: _openCreatePost,
               child: const Icon(Icons.add, size: 32),
             )
           : null,

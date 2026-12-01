@@ -11,6 +11,7 @@ class Post {
   final String? imageUrl;
   final DateTime createdAt;
   final int likeCount;
+  final List<String> likedBy;
   final int commentCount;
 
   const Post({
@@ -24,6 +25,7 @@ class Post {
     this.imageUrl,
     required this.createdAt,
     required this.likeCount,
+    this.likedBy = const [],
     required this.commentCount,
   });
 
@@ -42,6 +44,11 @@ class Post {
 
     final rawImageUrl = data['imageUrl'] as String?;
 
+    final rawLikedBy = data['likedBy'];
+    final likedBy = rawLikedBy is List
+        ? rawLikedBy.whereType<String>().toList()
+        : const <String>[];
+
     return Post(
       id: id,
       authorId: (data['authorId'] ?? data['uid']) as String?,
@@ -54,7 +61,12 @@ class Post {
           ? rawImageUrl.trim()
           : null,
       createdAt: createdAt,
-      likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
+      // Kalau dokumen punya likedBy, jumlah like = panjang daftarnya.
+      // Kalau tidak (data lama), pakai field likeCount.
+      likeCount: rawLikedBy is List
+          ? likedBy.length
+          : (data['likeCount'] as num?)?.toInt() ?? 0,
+      likedBy: likedBy,
       commentCount: (data['commentCount'] as num?)?.toInt() ?? 0,
     );
   }

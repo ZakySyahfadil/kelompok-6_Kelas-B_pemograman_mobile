@@ -5,7 +5,7 @@ import '../theme/app_colors.dart';
 import '../utils/time_ago.dart';
 
 class PostCard extends StatefulWidget {
- const PostCard({
+  const PostCard({
     super.key,
     required this.post,
     this.onCommentTap,
@@ -47,6 +47,11 @@ class _PostCardState extends State<PostCard> {
     final post = widget.post;
 
     const grey = Color(0xFF6B6B76);
+
+    final academicText = [
+      if (post.faculty.trim().isNotEmpty) post.faculty.trim(),
+      if (post.major.trim().isNotEmpty) post.major.trim(),
+    ].join(' • ');
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -99,13 +104,13 @@ class _PostCardState extends State<PostCard> {
                       ),
                     ),
 
-                    Text(
-                      '${post.faculty} • ${post.major}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-
-                      style: const TextStyle(fontSize: 13, color: grey),
-                    ),
+                    if (academicText.isNotEmpty)
+                      Text(
+                        academicText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: grey),
+                      ),
 
                     Row(
                       children: [
