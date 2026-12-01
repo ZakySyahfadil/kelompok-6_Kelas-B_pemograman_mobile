@@ -36,6 +36,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
   late final Stream<List<Comment>> _commentsStream = widget.repository
       .watchComments(widget.post.id);
 
+  late final Stream<List<Post>> _postsStream = widget.postRepository
+      .watchPosts();
+
   bool _sending = false;
 
   @override
@@ -113,6 +116,29 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
   }
 
+  Widget _buildPostCard() {
+    return StreamBuilder<List<Post>>(
+      stream: _postsStream,
+      builder: (context, snapshot) {
+        final posts = snapshot.data;
+
+        final currentPost =
+            posts?.firstWhere(
+              (p) => p.id == widget.post.id,
+              orElse: () => widget.post,
+            ) ??
+            widget.post;
+
+        return PostCard(
+          post: currentPost,
+          repository: widget.postRepository,
+          currentUserId: widget.currentUserId,
+          commentCount: null,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -138,12 +164,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   controller: _scrollController,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   children: [
-                    PostCard(
-                      post: widget.post,
-                      repository: widget.postRepository,
-                      currentUserId: widget.currentUserId,
-                      commentCount: loading ? null : comments.length,
-                    ),
+                    _buildPostCard(),
                     const SizedBox(height: 20),
                     Text(
                       'Komentar (${comments.length})',
