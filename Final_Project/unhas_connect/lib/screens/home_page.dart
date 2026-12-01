@@ -55,6 +55,7 @@ class _HomePageState extends State<HomePage> {
     'Organisasi',
     'Jual Beli',
     'Lost & Found',
+    'Lainnya',
   ];
 
   String _selected = 'Untukmu';
@@ -64,8 +65,13 @@ class _HomePageState extends State<HomePage> {
     switch (_selected) {
       case 'Untukmu':
         return all;
+
       case 'Terbaru':
         return [...all]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      case 'Lainnya':
+        return all.where((p) => p.category.trim().isEmpty).toList();
+
       default:
         return all.where((p) => p.category == _selected).toList();
     }

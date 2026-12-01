@@ -48,9 +48,9 @@ class _PostCardState extends State<PostCard> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal memperbarui like')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Gagal memperbarui like')));
       }
     } finally {
       if (mounted) setState(() => _isLiking = false);
@@ -147,27 +147,25 @@ class _PostCardState extends State<PostCard> {
               const SizedBox(width: 8),
 
               // LABEL KATEGORI
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFCE4E8),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-
-                child: Text(
-                  post.category,
-
-                  style: const TextStyle(
-                    color: unhasMaroon,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+              if (post.category.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFCE4E8),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    post.category,
+                    style: const TextStyle(
+                      color: unhasMaroon,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
 
               IconButton(
                 onPressed: () {
