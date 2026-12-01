@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../repositories/post_repository.dart';
 import '../repositories/comment_repository.dart';
-import '../data/dummy_comments.dart';
 import '../models/post.dart';
 import '../models/user_model.dart';
 import '../services/admin_service.dart';
@@ -23,23 +22,27 @@ class HomePage extends StatefulWidget {
     this.postRepository,
     this.currentUser,
     this.adminService,
+    this.currentUserId,
   });
 
-  // null = pakai repository bawaan (sekarang masih dummy)
   final PostRepository? postRepository;
   final UserModel? currentUser;
   final AdminService? adminService;
+  final String? currentUserId;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  // Nanti diganti dengan data dari Firestore
-  final CommentRepository _commentRepository = DummyCommentRepository.instance;
+  late final CommentRepository _commentRepository =
+      FirestoreCommentRepository();
 
   late final PostRepository _postRepository =
-      widget.postRepository ?? DummyPostRepository();
+      widget.postRepository ?? FirestorePostRepository();
+
+  String get _currentUserId =>
+      widget.currentUserId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
 
   // Dibuat sekali di sini, jangan di dalam build()
   late final Stream<List<Post>> _postsStream = _postRepository.watchPosts();
@@ -111,7 +114,9 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => PostDetailPage(
           post: post,
           repository: _commentRepository,
-          currentUserId: dummyCurrentUserId,
+          postRepository: _postRepository,
+          currentUserId: _currentUserId,
+          currentUserName: widget.currentUser?.name ?? 'Pengguna',
         ),
       ),
     );
@@ -135,7 +140,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildFeedBody() {
+  Widget _buildFeedBody(List<Post> allPosts) {
+    final posts = _filter(allPosts);
     return Column(
       children: [
         const SizedBox(height: 8),
@@ -167,55 +173,43 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         Expanded(
-          child: StreamBuilder<List<Post>>(
-            stream: _postsStream,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(color: unhasMaroon),
+          child: RefreshIndicator(
+            color: unhasMaroon,
+            onRefresh: _refresh,
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: posts.isEmpty ? 2 : posts.length + 1,
+              itemBuilder: (context, i) {
+                if (i == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _PostComposer(onTap: _openCreatePost),
+                  );
+                }
+
+                if (posts.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 48),
+                    child: Center(
+                      child: Text('Belum ada postingan di kategori ini'),
+                    ),
+                  );
+                }
+
+                final post = posts[i - 1];
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: PostCard(
+                    key: ValueKey(post.id),
+                    post: post,
+                    repository: _postRepository,
+                    currentUserId: _currentUserId,
+                    onCommentTap: () => _openPostDetail(post),
+                  ),
                 );
-              }
-              if (snapshot.hasError) {
-                return const Center(child: Text('Gagal memuat postingan'));
-              }
-
-              final posts = _filter(snapshot.data ?? const <Post>[]);
-
-              return RefreshIndicator(
-                color: unhasMaroon,
-                onRefresh: _refresh,
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: posts.isEmpty ? 2 : posts.length + 1,
-                  itemBuilder: (context, i) {
-                    // Item pertama: kotak "Apa yang ingin kamu bagikan?"
-                    if (i == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _PostComposer(onTap: _openCreatePost),
-                      );
-                    }
-                    if (posts.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.only(top: 48),
-                        child: Center(
-                          child: Text('Belum ada postingan di kategori ini'),
-                        ),
-                      );
-                    }
-                    final post = posts[i - 1];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: PostCard(
-                        key: ValueKey(post.id),
-                        post: post,
-                        onCommentTap: () => _openPostDetail(post),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+              },
+            ),
           ),
         ),
       ],
@@ -293,12 +287,34 @@ class _HomePageState extends State<HomePage> {
       ),
 
       // ===== Body: Beranda | Explore =====
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          _buildFeedBody(),
-          ExplorePage(onCommentTap: _openPostDetail),
-        ],
+      body: StreamBuilder<List<Post>>(
+        stream: _postsStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: unhasMaroon),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return const Center(child: Text('Gagal memuat postingan'));
+          }
+
+          final posts = snapshot.data ?? const <Post>[];
+
+          return IndexedStack(
+            index: _currentIndex,
+            children: [
+              _buildFeedBody(posts),
+              ExplorePage(
+                posts: posts,
+                repository: _postRepository,
+                currentUserId: _currentUserId,
+                onCommentTap: _openPostDetail,
+              ),
+            ],
+          );
+        },
       ),
 
       // ===== Tombol tambah postingan =====

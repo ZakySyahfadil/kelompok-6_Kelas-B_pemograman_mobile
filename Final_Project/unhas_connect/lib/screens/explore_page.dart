@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../data/dummy_posts.dart';
+
+import '../repositories/post_repository.dart';
 import '../models/post.dart';
 import '../theme/app_colors.dart';
 import '../widgets/post_card.dart';
@@ -7,9 +8,17 @@ import '../widgets/post_card.dart';
 enum _SearchFilter { top, recent }
 
 class ExplorePage extends StatefulWidget {
-  const ExplorePage({super.key, this.posts, this.onCommentTap});
+  const ExplorePage({
+    super.key,
+    required this.posts,
+    required this.repository,
+    required this.currentUserId,
+    this.onCommentTap,
+  });
 
-  final List<Post>? posts;
+  final List<Post> posts;
+  final PostRepository repository;
+  final String currentUserId;
   final void Function(Post post)? onCommentTap;
 
   @override
@@ -30,15 +39,16 @@ class _ExplorePageState extends State<ExplorePage> {
   bool _hasText = false;
   _SearchFilter _filter = _SearchFilter.top;
 
-  List<Post> get _sourcePosts => widget.posts ?? dummyPosts;
+  List<Post> get _sourcePosts => widget.posts;
 
   List<Post> get _suggestedAccounts {
     final seen = <String>{};
     final accounts = <Post>[];
     final sorted = [..._sourcePosts]
       ..sort(
-        (a, b) =>
-            (b.likeCount + b.commentCount).compareTo(a.likeCount + a.commentCount),
+        (a, b) => (b.likeCount + b.commentCount).compareTo(
+          a.likeCount + a.commentCount,
+        ),
       );
     for (final post in sorted) {
       if (seen.add(post.authorName)) {
@@ -60,8 +70,9 @@ class _ExplorePageState extends State<ExplorePage> {
 
     if (_filter == _SearchFilter.top) {
       results.sort(
-        (a, b) =>
-            (b.likeCount + b.commentCount).compareTo(a.likeCount + a.commentCount),
+        (a, b) => (b.likeCount + b.commentCount).compareTo(
+          a.likeCount + a.commentCount,
+        ),
       );
     } else {
       results.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -354,6 +365,8 @@ class _ExplorePageState extends State<ExplorePage> {
           child: PostCard(
             key: ValueKey('explore_${post.id}'),
             post: post,
+            repository: widget.repository,
+            currentUserId: widget.currentUserId,
             onCommentTap: widget.onCommentTap != null
                 ? () => widget.onCommentTap!(post)
                 : null,

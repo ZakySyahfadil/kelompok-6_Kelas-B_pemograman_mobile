@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../repositories/post_repository.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
 import '../repositories/comment_repository.dart';
@@ -11,12 +13,16 @@ class PostDetailPage extends StatefulWidget {
     super.key,
     required this.post,
     required this.repository,
+    required this.postRepository,
     required this.currentUserId,
+    required this.currentUserName,
   });
 
   final Post post;
   final CommentRepository repository;
+  final PostRepository postRepository;
   final String currentUserId;
+  final String currentUserName;
 
   @override
   State<PostDetailPage> createState() => _PostDetailPageState();
@@ -27,8 +33,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   final _scrollController = ScrollController();
 
   // Dibuat sekali di sini, jangan di dalam build()
-  late final Stream<List<Comment>> _commentsStream =
-      widget.repository.watchComments(widget.post.id);
+  late final Stream<List<Comment>> _commentsStream = widget.repository
+      .watchComments(widget.post.id);
 
   bool _sending = false;
 
@@ -43,11 +49,25 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
 
+    if (widget.currentUserId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login terlebih dahulu')),
+      );
+      return;
+    }
+
     setState(() => _sending = true);
+
     try {
-      await widget.repository.addComment(widget.post.id, text);
+      await widget.repository.addComment(
+        postId: widget.post.id,
+        authorId: widget.currentUserId,
+        authorName: widget.currentUserName,
+        content: text,
+      );
+
       _controller.clear();
-      // Gulir ke komentar terbaru (paling bawah)
+
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
@@ -119,8 +139,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   children: [
                     PostCard(
-                        post: widget.post,
-                        commentCount: loading ? null : comments.length,
+                      post: widget.post,
+                      repository: widget.postRepository,
+                      currentUserId: widget.currentUserId,
+                      commentCount: loading ? null : comments.length,
                     ),
                     const SizedBox(height: 20),
                     Text(
@@ -146,7 +168,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       const Padding(
                         padding: EdgeInsets.all(24),
                         child: Center(
-                          child: Text('Belum ada komentar. Jadilah yang pertama!'),
+                          child: Text(
+                            'Belum ada komentar. Jadilah yang pertama!',
+                          ),
                         ),
                       )
                     else
