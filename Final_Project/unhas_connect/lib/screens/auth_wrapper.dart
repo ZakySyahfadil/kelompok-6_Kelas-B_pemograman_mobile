@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -21,27 +22,55 @@ class AuthWrapper extends StatelessWidget {
       builder: (context, authSnapshot) {
         if (authSnapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
           );
         }
 
         final user = authSnapshot.data;
 
+        // Belum login: tampilkan halaman login.
         if (user == null) {
           return const LoginScreen();
         }
 
-        return UserDataWrapper(uid: user.uid, postRepository: postRepository);
+        // Email belum diverifikasi: tetap tampilkan LoginScreen.
+        // Jangan tampilkan loading screen atau mengganti halaman.
+        // Ini menjaga LoginScreen tetap aktif sehingga bisa
+        // menampilkan notifikasi dari AuthService.
+        if (!user.emailVerified) {
+          return const LoginScreen();
+        }
+
+        // Pastikan hanya email mahasiswa Unhas yang dapat masuk.
+        if (!AuthService().isValidUnhasEmail(user.email ?? '')) {
+          return const LoginScreen();
+        }
+
+        // Email sudah terverifikasi: lanjutkan ke pemeriksaan profil.
+        return UserDataWrapper(
+          uid: user.uid,
+          postRepository: postRepository,
+        );
       },
     );
   }
 }
 
+// ==========================================
+// USER DATA WRAPPER
+// ==========================================
+
 class UserDataWrapper extends StatelessWidget {
   final String uid;
   final PostRepository? postRepository;
 
-  const UserDataWrapper({super.key, required this.uid, this.postRepository});
+  const UserDataWrapper({
+    super.key,
+    required this.uid,
+    this.postRepository,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -50,14 +79,18 @@ class UserDataWrapper extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
           );
         }
 
         if (snapshot.hasError) {
           return Scaffold(
             body: Center(
-              child: Text('Gagal mengambil data pengguna: ${snapshot.error}'),
+              child: Text(
+                'Gagal mengambil data pengguna: ${snapshot.error}',
+              ),
             ),
           );
         }
@@ -66,7 +99,11 @@ class UserDataWrapper extends StatelessWidget {
 
         if (userData == null) {
           return const Scaffold(
-            body: Center(child: Text('Data profil pengguna tidak ditemukan.')),
+            body: Center(
+              child: Text(
+                'Data profil pengguna tidak ditemukan.',
+              ),
+            ),
           );
         }
 
@@ -74,11 +111,18 @@ class UserDataWrapper extends StatelessWidget {
           return const _SuspendedAccountScreen();
         }
 
-        return HomePage(currentUser: userData, postRepository: postRepository);
+        return HomePage(
+          currentUser: userData,
+          postRepository: postRepository,
+        );
       },
     );
   }
 }
+
+// ==========================================
+// SUSPENDED ACCOUNT SCREEN
+// ==========================================
 
 class _SuspendedAccountScreen extends StatelessWidget {
   const _SuspendedAccountScreen();
@@ -98,7 +142,9 @@ class _SuspendedAccountScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE6E6EA)),
+                  border: Border.all(
+                    color: const Color(0xFFE6E6EA),
+                  ),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -115,7 +161,9 @@ class _SuspendedAccountScreen extends StatelessWidget {
                         size: 36,
                       ),
                     ),
+
                     const SizedBox(height: 16),
+
                     const Text(
                       'Akun Ditangguhkan',
                       textAlign: TextAlign.center,
@@ -125,9 +173,12 @@ class _SuspendedAccountScreen extends StatelessWidget {
                         color: Color(0xFF25232B),
                       ),
                     ),
+
                     const SizedBox(height: 8),
+
                     const Text(
-                      'Akun Anda sedang ditangguhkan oleh administrator sehingga tidak dapat mengakses UNHAS CONNECT.',
+                      'Akun Anda sedang ditangguhkan oleh administrator '
+                      'sehingga tidak dapat mengakses UNHAS CONNECT.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
@@ -135,7 +186,9 @@ class _SuspendedAccountScreen extends StatelessWidget {
                         color: Color(0xFF6B6B76),
                       ),
                     ),
+
                     const SizedBox(height: 24),
+
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -149,10 +202,15 @@ class _SuspendedAccountScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        icon: const Icon(Icons.logout_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          size: 20,
+                        ),
                         label: const Text(
                           'Keluar',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),

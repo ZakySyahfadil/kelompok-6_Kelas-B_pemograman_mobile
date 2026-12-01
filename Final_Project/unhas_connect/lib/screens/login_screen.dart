@@ -26,32 +26,138 @@ class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
 
   bool _isLoading = false;
+  bool _isResending = false;
   bool _obscurePassword = true;
+
+  String? _statusMessage;
+  bool _isVerificationMessage = false;
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _statusMessage = null;
+      _isVerificationMessage = false;
+    });
 
     try {
       await _authService.login(
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: _passwordController.text,
       );
 
-      // AuthWrapper menangani perpindahan halaman.
+      // AuthWrapper menangani perpindahan ke homepage.
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
       String message = 'Login gagal. Silakan coba lagi.';
 
-      if (e.code == 'user-not-found') {
+      if (e.code == 'email-not-verified') {
+        message =
+            'Email kamu belum diverifikasi. Silakan buka email dan '
+            'klik tautan verifikasi sebelum masuk.';
+
+        setState(() {
+          _statusMessage = message;
+          _isVerificationMessage = true;
+        });
+      } else if (e.code == 'invalid-unhas-email') {
+        message = 'Gunakan email resmi mahasiswa Unhas.';
+      } else if (e.code == 'user-not-found') {
         message = 'Akun tidak ditemukan.';
       } else if (e.code == 'wrong-password' ||
           e.code == 'invalid-credential') {
         message = 'Email atau password salah.';
       } else if (e.code == 'invalid-email') {
         message = 'Format email tidak valid.';
+      } else if (e.code == 'user-disabled') {
+        message = 'Akun ini telah dinonaktifkan.';
+      } else if (e.code == 'too-many-requests') {
+        message = 'Terlalu banyak percobaan. Coba lagi nanti.';
+      } else if (e.code == 'network-request-failed') {
+        message = 'Periksa koneksi internet kamu.';
+      }
+
+      if (e.code != 'email-not-verified') {
+        setState(() {
+          _statusMessage = message;
+          _isVerificationMessage = false;
+        });
+      }
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: e.code == 'email-not-verified'
+                ? Colors.orange.shade800
+                : null,
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _statusMessage = 'Terjadi kesalahan. Silakan coba lagi.';
+        _isVerificationMessage = false;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _resendVerificationEmail() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masukkan email dan password terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isResending = true);
+
+    try {
+      await _authService.resendVerificationEmail(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Permintaan pengiriman email verifikasi berhasil. '
+            'Periksa kotak masuk atau folder Spam.',
+          ),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 6),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      String message = 'Gagal mengirim email verifikasi.';
+
+      if (e.code == 'email-already-verified') {
+        message = 'Email kamu sudah terverifikasi. Silakan login.';
+      } else if (e.code == 'user-not-found' ||
+          e.code == 'invalid-credential' ||
+          e.code == 'wrong-password') {
+        message = 'Email atau password salah.';
+      } else if (e.code == 'too-many-requests') {
+        message = 'Terlalu banyak permintaan. Coba lagi nanti.';
+      } else if (e.code == 'network-request-failed') {
+        message = 'Periksa koneksi internet kamu.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -61,11 +167,13 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Terjadi kesalahan: $e')),
+        const SnackBar(
+          content: Text('Terjadi kesalahan saat mengirim email verifikasi.'),
+        ),
       );
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isResending = false);
       }
     }
   }
@@ -136,6 +244,74 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Widget _buildStatusMessage() {
+    final isVerification = _isVerificationMessage;
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: isVerification
+            ? const Color(0xFFFFF3E0)
+            : const Color(0xFFFCECEF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isVerification
+              ? Colors.orange.shade200
+              : const Color(0xFFF2C9D1),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isVerification
+                    ? Icons.mark_email_unread_outlined
+                    : Icons.info_outline,
+                color: isVerification
+                    ? Colors.orange.shade800
+                    : primaryColor,
+                size: 21,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _statusMessage!,
+                  style: TextStyle(
+                    color: isVerification
+                        ? Colors.orange.shade900
+                        : primaryColor,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (isVerification) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: (_isLoading || _isResending)
+                    ? null
+                    : _resendVerificationEmail,
+                icon: const Icon(Icons.mark_email_read_outlined, size: 17),
+                label: const Text('Kirim ulang email verifikasi'),
+                style: TextButton.styleFrom(
+                  foregroundColor: primaryColor,
+                  alignment: Alignment.centerLeft,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -156,7 +332,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const SizedBox(height: 20),
 
-                    // Brand UNHAS CONNECT
                     const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -217,22 +392,33 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     const SizedBox(height: 38),
 
-                    _buildLabel('Email'),
+                    _buildLabel('Email Mahasiswa Unhas'),
 
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
                       decoration: _inputDecoration(
-                        hint: 'Masukkan email kamu',
+                        hint: 'nama@student.unhas.ac.id',
                         icon: Icons.email_outlined,
                       ),
+                      onChanged: (_) {
+                        if (_statusMessage != null) {
+                          setState(() {
+                            _statusMessage = null;
+                            _isVerificationMessage = false;
+                          });
+                        }
+                      },
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Email wajib diisi';
                         }
-                        if (!value.contains('@')) {
+
+                        if (!_authService.isValidUnhasEmail(value)) {
                           return 'Format email tidak valid';
                         }
+
                         return null;
                       },
                     ),
@@ -269,12 +455,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                     ),
 
+                    if (_statusMessage != null) ...[
+                      const SizedBox(height: 18),
+                      _buildStatusMessage(),
+                    ],
+
                     const SizedBox(height: 32),
 
                     SizedBox(
                       height: 54,
                       child: ElevatedButton(
-                        onPressed: _isLoading ? null : _login,
+                        onPressed: (_isLoading || _isResending)
+                            ? null
+                            : _login,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryColor,
                           foregroundColor: Colors.white,
@@ -304,6 +497,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
 
+                    if (_isResending) ...[
+                      const SizedBox(height: 12),
+                      const Center(
+                        child: Text(
+                          'Mengirim email verifikasi...',
+                          style: TextStyle(
+                            color: secondaryColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+
                     const SizedBox(height: 24),
 
                     Row(
@@ -317,14 +523,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const RegisterScreen(),
-                              ),
-                            );
-                          },
+                          onPressed: (_isLoading || _isResending)
+                              ? null
+                              : () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const RegisterScreen(),
+                                    ),
+                                  );
+                                },
                           child: const Text(
                             'Daftar',
                             style: TextStyle(
