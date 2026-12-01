@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -33,7 +32,6 @@ class _CreatePostPageState extends State<CreatePostPage> {
   ];
 
   String? _selectedCategory;
-  String? _categoryError;
   bool _isSubmitting = false;
 
   @override
@@ -46,15 +44,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
     if (_isSubmitting) return;
 
     final isFormValid = _formKey.currentState?.validate() ?? false;
-    final isCategoryValid = _selectedCategory != null;
 
-    if (!isCategoryValid) {
-      setState(() {
-        _categoryError = 'Pilih kategori postingan';
-      });
-    }
-
-    if (!isFormValid || !isCategoryValid) return;
+    if (!isFormValid) return;
 
     final user = widget.currentUser;
 
@@ -105,7 +96,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
         faculty: faculty,
         major: major,
         content: _contentController.text.trim(),
-        category: _selectedCategory!,
+        category: _selectedCategory ?? '',
       );
 
       if (!mounted) return;
@@ -120,9 +111,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ..showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (!mounted) return;
 
@@ -185,9 +174,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFE6E6EA),
-                    ),
+                    border: Border.all(color: const Color(0xFFE6E6EA)),
                   ),
                   child: Row(
                     children: [
@@ -232,10 +219,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 const SizedBox(height: 24),
                 const Text(
                   'Apa yang ingin kamu bagikan?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -253,15 +237,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     contentPadding: const EdgeInsets.all(16),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFE6E6EA),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFE6E6EA)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFE6E6EA),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFE6E6EA)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -272,9 +252,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: Colors.redAccent,
-                      ),
+                      borderSide: const BorderSide(color: Colors.redAccent),
                     ),
                     focusedErrorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -299,10 +277,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 const SizedBox(height: 24),
                 const Text(
                   'Kategori Postingan',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -327,24 +302,12 @@ class _CreatePostPageState extends State<CreatePostPage> {
                           ? null
                           : (selected) {
                               setState(() {
-                                _selectedCategory =
-                                    selected ? category : null;
-                                _categoryError = null;
+                                _selectedCategory = selected ? category : null;
                               });
                             },
                     );
                   }).toList(),
                 ),
-                if (_categoryError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _categoryError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
@@ -354,8 +317,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: unhasMaroon,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor:
-                          unhasMaroon.withValues(alpha: 0.6),
+                      disabledBackgroundColor: unhasMaroon.withValues(
+                        alpha: 0.6,
+                      ),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
