@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/post_repository.dart';
 import '../models/post.dart';
 import '../theme/app_colors.dart';
 import '../utils/time_ago.dart';
@@ -8,11 +9,15 @@ class PostCard extends StatefulWidget {
   const PostCard({
     super.key,
     required this.post,
+    required this.repository,
+    required this.currentUserId,
     this.onCommentTap,
     this.commentCount,
   });
 
   final Post post;
+  final PostRepository repository;
+  final String currentUserId;
   final VoidCallback? onCommentTap;
   final int? commentCount;
 
@@ -21,25 +26,35 @@ class PostCard extends StatefulWidget {
 }
 
 class _PostCardState extends State<PostCard> {
-  bool _liked = false;
   bool _saved = false;
+  bool _isLiking = false;
 
-  late int _likeCount;
+  Future<void> _toggleLike() async {
+    if (_isLiking) return;
 
-  @override
-  void initState() {
-    super.initState();
+    if (widget.currentUserId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login terlebih dahulu')),
+      );
+      return;
+    }
 
-    // Mengambil jumlah like awal dari data postingan
-    _likeCount = widget.post.likeCount;
-  }
+    setState(() => _isLiking = true);
 
-  // Fungsi like dan unlike
-  void _toggleLike() {
-    setState(() {
-      _liked = !_liked;
-      _likeCount += _liked ? 1 : -1;
-    });
+    try {
+      await widget.repository.toggleLike(
+        postId: widget.post.id,
+        userId: widget.currentUserId,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memperbarui like')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLiking = false);
+    }
   }
 
   @override
@@ -215,13 +230,14 @@ class _PostCardState extends State<PostCard> {
             children: [
               // LIKE
               _ActionButton(
-                icon: _liked ? Icons.favorite : Icons.favorite_border,
-
-                color: _liked ? unhasMaroon : grey,
-
-                label: '$_likeCount',
-
-                onTap: _toggleLike,
+                icon: post.likedBy.contains(widget.currentUserId)
+                    ? Icons.favorite
+                    : Icons.favorite_border,
+                color: post.likedBy.contains(widget.currentUserId)
+                    ? unhasMaroon
+                    : grey,
+                label: '${post.likeCount}',
+                onTap: _isLiking ? null : _toggleLike,
               ),
 
               const SizedBox(width: 20),
@@ -272,7 +288,7 @@ class _ActionButton extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

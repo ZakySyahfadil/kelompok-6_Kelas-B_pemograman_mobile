@@ -205,6 +205,7 @@ void main() {
               postRepository: DummyPostRepository(),
               currentUser: adminUser,
               adminService: fakeService,
+              currentUserId: adminUser.uid,
             ),
           ),
         );
@@ -245,6 +246,7 @@ void main() {
             postRepository: DummyPostRepository(),
             currentUser: regularUser,
             adminService: fakeService,
+            currentUserId: regularUser.uid,
           ),
         ),
       );

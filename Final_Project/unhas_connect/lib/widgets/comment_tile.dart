@@ -56,13 +56,13 @@ class CommentTile extends StatelessWidget {
                             children: [
                             Flexible(
                                 child: Text(
-                                comment.authorName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                  comment.authorName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                ),
+                                  ),
                                 ),
                             ),
                             const SizedBox(width: 8),
