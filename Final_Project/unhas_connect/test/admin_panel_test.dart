@@ -1,16 +1,31 @@
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:unhas_connect/models/post.dart';
 import 'package:unhas_connect/models/user_model.dart';
+
 import 'package:unhas_connect/repositories/post_repository.dart';
+import 'package:unhas_connect/repositories/comment_repository.dart';
+
 import 'package:unhas_connect/screens/admin/admin_dashboard_page.dart';
 import 'package:unhas_connect/screens/admin/post_moderation_page.dart';
 import 'package:unhas_connect/screens/admin/user_management_page.dart';
 import 'package:unhas_connect/screens/home_page.dart';
+import 'package:unhas_connect/screens/profile_screen.dart';
+
 import 'package:unhas_connect/services/admin_service.dart';
+
+/// Dummy loader untuk balasan profil selama widget testing.
+Future<List<UserReply>> _emptyProfileReplies(
+  String uid,
+  List<Post> posts,
+) async {
+  return <UserReply>[];
+}
 
 class _FakeAdminService implements AdminService {
   _FakeAdminService({
@@ -21,8 +36,12 @@ class _FakeAdminService implements AdminService {
 
   final List<UserModel> _users;
   final List<Post> _posts;
-  final _usersController = StreamController<List<UserModel>>.broadcast();
-  final _postsController = StreamController<List<Post>>.broadcast();
+
+  final _usersController =
+      StreamController<List<UserModel>>.broadcast();
+
+  final _postsController =
+      StreamController<List<Post>>.broadcast();
 
   void dispose() {
     _usersController.close();
@@ -32,6 +51,7 @@ class _FakeAdminService implements AdminService {
   @override
   Stream<bool> watchIsAdmin(String uid) async* {
     final user = _users.where((u) => u.uid == uid).firstOrNull;
+
     yield user != null && user.isAdmin && !user.isSuspended;
   }
 
@@ -58,15 +78,19 @@ class _FakeAdminService implements AdminService {
     required bool suspended,
   }) async {
     final admin = _users.where((u) => u.uid == adminUid).firstOrNull;
+
     if (admin == null || !admin.isAdmin || admin.isSuspended) {
       throw const AdminAuthorizationException('Bukan admin');
     }
 
     final idx = _users.indexWhere((u) => u.uid == targetUid);
+
     if (idx == -1) {
       throw const AdminActionException('User tidak ditemukan');
     }
+
     final target = _users[idx];
+
     if (target.isAdmin) {
       throw const AdminActionException('Akun admin dilindungi');
     }
@@ -81,6 +105,7 @@ class _FakeAdminService implements AdminService {
       isSuspended: suspended,
       createdAt: target.createdAt,
     );
+
     _usersController.add(List<UserModel>.from(_users));
   }
 
@@ -96,11 +121,13 @@ class _FakeAdminService implements AdminService {
     required String postId,
   }) async {
     final admin = _users.where((u) => u.uid == adminUid).firstOrNull;
+
     if (admin == null || !admin.isAdmin || admin.isSuspended) {
       throw const AdminAuthorizationException('Bukan admin');
     }
 
     _posts.removeWhere((p) => p.id == postId);
+
     _postsController.add(List<Post>.from(_posts));
   }
 }
@@ -131,9 +158,12 @@ void main() {
       authorName: 'Budi Mahasiswa',
       faculty: 'Fakultas Teknik',
       major: 'Informatika',
-      content: 'Info jadwal praktikum pemrograman mobile minggu ini.',
+      content:
+          'Info jadwal praktikum pemrograman mobile minggu ini.',
       category: 'Akademik',
-      createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+      createdAt: DateTime.now().subtract(
+        const Duration(hours: 1),
+      ),
       likeCount: 5,
       commentCount: 2,
     ),
@@ -145,7 +175,9 @@ void main() {
       major: '',
       content: 'Selamat datang di UNHAS CONNECT!',
       category: 'Event',
-      createdAt: DateTime.now().subtract(const Duration(hours: 3)),
+      createdAt: DateTime.now().subtract(
+        const Duration(hours: 3),
+      ),
       likeCount: 10,
       commentCount: 0,
     ),
@@ -153,7 +185,7 @@ void main() {
 
   group('Model parsing', () {
     test(
-      'UserModel.fromFirestore parses optional faculty, major, isSuspended',
+      'UserModel.fromFirestore parses optional fields',
       () {
         final user = UserModel.fromFirestore({
           'name': 'Siti',
@@ -162,7 +194,9 @@ void main() {
           'fakultas': 'FMIPA',
           'prodi': 'Matematika',
           'isSuspended': true,
-          'createdAt': Timestamp.fromDate(DateTime(2026, 5, 10)),
+          'createdAt': Timestamp.fromDate(
+            DateTime(2026, 5, 10),
+          ),
         }, documentId: 'uid-99');
 
         expect(user.uid, 'uid-99');
@@ -173,20 +207,23 @@ void main() {
       },
     );
 
-    test('Post.fromFirestore provides safe defaults for optional fields', () {
-      final post = Post.fromFirestore('doc-1', {
-        'authorName': 'Andi',
-        'content': 'Halo kampus',
-        'likeCount': 3,
-      });
+    test(
+      'Post.fromFirestore provides safe defaults',
+      () {
+        final post = Post.fromFirestore('doc-1', {
+          'authorName': 'Andi',
+          'content': 'Halo kampus',
+          'likeCount': 3,
+        });
 
-      expect(post.id, 'doc-1');
-      expect(post.authorName, 'Andi');
-      expect(post.category, 'Umum');
-      expect(post.likeCount, 3);
-      expect(post.commentCount, 0);
-      expect(post.imageUrl, isNull);
-    });
+        expect(post.id, 'doc-1');
+        expect(post.authorName, 'Andi');
+        expect(post.category, 'Umum');
+        expect(post.likeCount, 3);
+        expect(post.commentCount, 0);
+        expect(post.imageUrl, isNull);
+      },
+    );
   });
 
   group('HomePage Admin Button & Navigation', () {
@@ -197,63 +234,102 @@ void main() {
           initialUsers: [adminUser, regularUser],
           initialPosts: samplePosts,
         );
+
         addTearDown(fakeService.dispose);
 
         await tester.pumpWidget(
           MaterialApp(
             home: HomePage(
               postRepository: DummyPostRepository(),
+              commentRepository: DummyCommentRepository.instance,
               currentUser: adminUser,
               adminService: fakeService,
               currentUserId: adminUser.uid,
+              profileUserStream: Stream.value(adminUser),
+              profileRepliesLoader: _emptyProfileReplies,
             ),
           ),
         );
+
         await tester.pumpAndSettle();
 
-        final adminButton = find.byIcon(Icons.verified_user_outlined);
+        final adminButton =
+            find.byIcon(Icons.verified_user_outlined);
+
         expect(adminButton, findsOneWidget);
 
         await tester.tap(adminButton);
         await tester.pumpAndSettle();
 
-        expect(find.text('Admin Dashboard'), findsOneWidget);
-        expect(find.text('Admin Unhas'), findsNWidgets(2));
-        expect(find.text('Total Pengguna'), findsOneWidget);
-        expect(find.text('Total Postingan'), findsOneWidget);
+        expect(
+          find.text('Admin Dashboard'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text('Admin Unhas'),
+          findsNWidgets(2),
+        );
+
+        expect(
+          find.text('Total Pengguna'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text('Total Postingan'),
+          findsOneWidget,
+        );
+
         expect(find.text('2'), findsNWidgets(2));
 
-        await tester.tap(find.byTooltip('Kembali ke Beranda'));
+        await tester.tap(
+          find.byTooltip('Kembali ke Beranda'),
+        );
+
         await tester.pumpAndSettle();
 
         expect(find.text('UNHAS'), findsOneWidget);
-        expect(find.text('Admin Dashboard'), findsNothing);
+
+        expect(
+          find.text('Admin Dashboard'),
+          findsNothing,
+        );
       },
     );
 
-    testWidgets('User biasa tidak melihat tombol Admin Panel di AppBar', (
-      tester,
-    ) async {
-      final fakeService = _FakeAdminService(
-        initialUsers: [adminUser, regularUser],
-        initialPosts: samplePosts,
-      );
-      addTearDown(fakeService.dispose);
+    testWidgets(
+      'User biasa tidak melihat tombol Admin Panel di AppBar',
+      (tester) async {
+        final fakeService = _FakeAdminService(
+          initialUsers: [adminUser, regularUser],
+          initialPosts: samplePosts,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomePage(
-            postRepository: DummyPostRepository(),
-            currentUser: regularUser,
-            adminService: fakeService,
-            currentUserId: regularUser.uid,
+        addTearDown(fakeService.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomePage(
+              postRepository: DummyPostRepository(),
+              commentRepository: DummyCommentRepository.instance,
+              currentUser: regularUser,
+              adminService: fakeService,
+              currentUserId: regularUser.uid,
+              profileUserStream: Stream.value(regularUser),
+              profileRepliesLoader: _emptyProfileReplies,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      expect(find.byIcon(Icons.verified_user_outlined), findsNothing);
-    });
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byIcon(Icons.verified_user_outlined),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets(
       'AdminAccessGuard menolak user biasa jika membuka AdminDashboardPage',
@@ -262,6 +338,7 @@ void main() {
           initialUsers: [adminUser, regularUser],
           initialPosts: samplePosts,
         );
+
         addTearDown(fakeService.dispose);
 
         await tester.pumpWidget(
@@ -272,6 +349,7 @@ void main() {
             ),
           ),
         );
+
         await tester.pumpAndSettle();
 
         expect(find.text('Akses Ditolak'), findsOneWidget);
@@ -281,66 +359,88 @@ void main() {
   });
 
   group('UserManagementPage', () {
-    testWidgets('Cari user, lindungi admin, dan tangguhkan user biasa', (
-      tester,
-    ) async {
-      final fakeService = _FakeAdminService(
-        initialUsers: [adminUser, regularUser],
-        initialPosts: samplePosts,
-      );
-      addTearDown(fakeService.dispose);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: UserManagementPage(
-            currentUser: adminUser,
-            adminService: fakeService,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Admin Unhas'), findsOneWidget);
-      expect(find.text('Budi Mahasiswa'), findsOneWidget);
-
-      // Cek perlindungan akun admin
-      await tester.tap(find.text('Admin Unhas'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Akun admin dilindungi dan tidak dapat ditangguhkan.'),
-        findsOneWidget,
-      );
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      // Cari user berdasarkan email
-      await tester.enterText(find.byType(TextField), 'budi@');
-      await tester.pumpAndSettle();
-      expect(find.text('Budi Mahasiswa'), findsOneWidget);
-      expect(find.text('Admin Unhas'), findsNothing);
-
-      // Buka detail dan tangguhkan Budi
-      await tester.tap(find.text('Budi Mahasiswa'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tangguhkan Akun'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Tangguhkan akun?'), findsOneWidget);
-      await tester.tap(find.text('Tangguhkan'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ditangguhkan'), findsOneWidget);
-    });
-  });
-
-  group('PostModerationPage', () {
     testWidgets(
-      'Menampilkan seluruh postingan dan menghapus setelah konfirmasi',
+      'Cari user, lindungi admin, dan tangguhkan user biasa',
       (tester) async {
         final fakeService = _FakeAdminService(
           initialUsers: [adminUser, regularUser],
           initialPosts: samplePosts,
         );
+
+        addTearDown(fakeService.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: UserManagementPage(
+              currentUser: adminUser,
+              adminService: fakeService,
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Admin Unhas'), findsOneWidget);
+        expect(find.text('Budi Mahasiswa'), findsOneWidget);
+
+        await tester.tap(find.text('Admin Unhas'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Akun admin dilindungi dan tidak dapat ditangguhkan.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextField),
+          'budi@',
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Budi Mahasiswa'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text('Admin Unhas'),
+          findsNothing,
+        );
+
+        await tester.tap(find.text('Budi Mahasiswa'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Tangguhkan Akun'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Tangguhkan akun?'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Tangguhkan'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ditangguhkan'), findsOneWidget);
+      },
+    );
+  });
+
+  group('PostModerationPage', () {
+    testWidgets(
+      'Menampilkan postingan dan menghapus setelah konfirmasi',
+      (tester) async {
+        final fakeService = _FakeAdminService(
+          initialUsers: [adminUser, regularUser],
+          initialPosts: samplePosts,
+        );
+
         addTearDown(fakeService.dispose);
 
         await tester.pumpWidget(
@@ -351,26 +451,46 @@ void main() {
             ),
           ),
         );
+
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
+          find.text(
+            'Info jadwal praktikum pemrograman mobile minggu ini.',
+          ),
           findsOneWidget,
         );
-        expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
 
-        await tester.tap(find.text('Hapus Postingan').first);
+        expect(
+          find.text('Selamat datang di UNHAS CONNECT!'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.text('Hapus Postingan').first,
+        );
+
         await tester.pumpAndSettle();
 
-        expect(find.text('Hapus postingan ini?'), findsOneWidget);
+        expect(
+          find.text('Hapus postingan ini?'),
+          findsOneWidget,
+        );
+
         await tester.tap(find.text('Hapus'));
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Info jadwal praktikum pemrograman mobile minggu ini.'),
+          find.text(
+            'Info jadwal praktikum pemrograman mobile minggu ini.',
+          ),
           findsNothing,
         );
-        expect(find.text('Selamat datang di UNHAS CONNECT!'), findsOneWidget);
+
+        expect(
+          find.text('Selamat datang di UNHAS CONNECT!'),
+          findsOneWidget,
+        );
       },
     );
   });

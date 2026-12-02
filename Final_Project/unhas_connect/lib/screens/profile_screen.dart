@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -15,12 +16,22 @@ import '../widgets/post_card.dart';
 import 'edit_profile_screen.dart';
 
 /// Komentar milik user beserta postingan tempat komentar itu ditulis.
-class _UserReply {
-  const _UserReply({required this.post, required this.comment});
+class UserReply {
+  const UserReply({
+    required this.post,
+    required this.comment,
+  });
 
   final Post post;
   final Comment comment;
 }
+
+/// Fungsi untuk memuat balasan pengguna.
+/// Bisa diganti dengan fungsi dummy saat widget testing.
+typedef ProfileRepliesLoader = Future<List<UserReply>> Function(
+  String uid,
+  List<Post> posts,
+);
 
 /// Isi tab "Profil" di navbar bawah (bukan halaman terpisah),
 /// sehingga navbar tetap terlihat seperti Threads / Instagram.
@@ -32,6 +43,8 @@ class ProfileTab extends StatefulWidget {
     required this.postRepository,
     required this.commentRepository,
     required this.onOpenPost,
+    this.userStream,
+    this.repliesLoader,
   });
 
   final String uid;
@@ -39,6 +52,10 @@ class ProfileTab extends StatefulWidget {
   final PostRepository postRepository;
   final CommentRepository commentRepository;
   final void Function(Post post) onOpenPost;
+
+  // Dependency tambahan untuk testing.
+  final Stream<UserModel?>? userStream;
+  final ProfileRepliesLoader? repliesLoader;
 
   @override
   State<ProfileTab> createState() => _ProfileTabState();
@@ -48,10 +65,10 @@ class _ProfileTabState extends State<ProfileTab> {
   static const _grey = Color(0xFF6B6B76);
 
   late final Stream<UserModel?> _userStream =
-      UserService().watchUser(widget.uid);
+      widget.userStream ?? UserService().watchUser(widget.uid);
 
   int _tab = 0; // 0 = Postingan, 1 = Balasan
-  late Future<List<_UserReply>> _repliesFuture;
+  late Future<List<UserReply>> _repliesFuture;
   late String _signature;
 
   String _signatureOf(List<Post> posts) =>
@@ -67,16 +84,24 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   void didUpdateWidget(covariant ProfileTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+
     // Muat ulang balasan hanya jika daftar postingan atau jumlah
     // komentarnya berubah (bukan setiap ada like).
     final signature = _signatureOf(widget.posts);
+
     if (signature != _signature) {
       _signature = signature;
       _repliesFuture = _loadReplies();
     }
   }
 
-  Future<List<_UserReply>> _loadReplies() async {
+  Future<List<UserReply>> _loadReplies() async {
+    // Gunakan loader dummy jika disediakan oleh widget test.
+    if (widget.repliesLoader != null) {
+      return widget.repliesLoader!(widget.uid, widget.posts);
+    }
+
+    // Perilaku normal aplikasi tetap menggunakan Firestore.
     final firestore = FirebaseFirestore.instance;
 
     final results = await Future.wait(
@@ -90,7 +115,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
         return snap.docs
             .map(
-              (d) => _UserReply(
+              (d) => UserReply(
                 post: post,
                 comment: Comment.fromFirestore(d.id, d.data()),
               ),
@@ -100,11 +125,14 @@ class _ProfileTabState extends State<ProfileTab> {
     );
 
     final all = results.expand((list) => list).toList()
-      ..sort((a, b) => b.comment.createdAt.compareTo(a.comment.createdAt));
+      ..sort(
+        (a, b) => b.comment.createdAt.compareTo(a.comment.createdAt),
+      );
+
     return all;
   }
 
-  Future<void> _deleteReply(_UserReply reply) async {
+  Future<void> _deleteReply(UserReply reply) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -125,15 +153,21 @@ class _ProfileTabState extends State<ProfileTab> {
         ],
       ),
     );
+
     if (ok != true) return;
 
     try {
-      await widget.commentRepository
-          .deleteComment(reply.post.id, reply.comment.id);
+      await widget.commentRepository.deleteComment(
+        reply.post.id,
+        reply.comment.id,
+      );
+
       if (!mounted) return;
+
       setState(() => _repliesFuture = _loadReplies());
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menghapus: $e')),
       );
@@ -156,6 +190,7 @@ class _ProfileTabState extends State<ProfileTab> {
               child: CircularProgressIndicator(color: unhasMaroon),
             );
           }
+
           return const Center(child: Text('Gagal memuat profil.'));
         }
 
@@ -201,7 +236,10 @@ class _ProfileTabState extends State<ProfileTab> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(user.email, style: const TextStyle(color: _grey)),
+                    Text(
+                      user.email,
+                      style: const TextStyle(color: _grey),
+                    ),
                     if (affiliation.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -216,12 +254,18 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
               ),
               const SizedBox(width: 12),
-              ProfileAvatar(photoBase64: user.photoBase64, radius: 38),
+              ProfileAvatar(
+                photoBase64: user.photoBase64,
+                radius: 38,
+              ),
             ],
           ),
           if (user.bio.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(user.bio, style: const TextStyle(fontSize: 15, height: 1.35)),
+            Text(
+              user.bio,
+              style: const TextStyle(fontSize: 15, height: 1.35),
+            ),
           ],
           const SizedBox(height: 8),
           Text(
@@ -270,6 +314,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _tabItem(String label, int index) {
     final selected = _tab == index;
+
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _tab = index),
@@ -301,7 +346,9 @@ class _ProfileTabState extends State<ProfileTab> {
       return const [
         Padding(
           padding: EdgeInsets.only(top: 48),
-          child: Center(child: Text('Belum ada postingan')),
+          child: Center(
+            child: Text('Belum ada postingan'),
+          ),
         ),
       ];
     }
@@ -323,7 +370,7 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Widget _buildReplies() {
-    return FutureBuilder<List<_UserReply>>(
+    return FutureBuilder<List<UserReply>>(
       future: _repliesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -334,18 +381,24 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           );
         }
+
         if (snapshot.hasError) {
           return const Padding(
             padding: EdgeInsets.only(top: 48),
-            child: Center(child: Text('Gagal memuat balasan')),
+            child: Center(
+              child: Text('Gagal memuat balasan'),
+            ),
           );
         }
 
-        final replies = snapshot.data ?? const <_UserReply>[];
+        final replies = snapshot.data ?? const <UserReply>[];
+
         if (replies.isEmpty) {
           return const Padding(
             padding: EdgeInsets.only(top: 48),
-            child: Center(child: Text('Belum ada balasan')),
+            child: Center(
+              child: Text('Belum ada balasan'),
+            ),
           );
         }
 
@@ -364,7 +417,10 @@ class _ProfileTabState extends State<ProfileTab> {
                           '${_snippet(reply.post.content)}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, color: _grey),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: _grey,
+                          ),
                         ),
                         CommentTile(
                           comment: reply.comment,
@@ -396,6 +452,7 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ImageProvider? image;
+
     if (photoBase64.isNotEmpty) {
       try {
         image = MemoryImage(base64Decode(photoBase64));
@@ -415,7 +472,11 @@ class ProfileAvatar extends StatelessWidget {
         backgroundColor: const Color(0xFFFCE4E8),
         backgroundImage: image,
         child: image == null
-            ? Icon(Icons.person, size: radius, color: unhasMaroon)
+            ? Icon(
+                Icons.person,
+                size: radius,
+                color: unhasMaroon,
+              )
             : null,
       ),
     );
